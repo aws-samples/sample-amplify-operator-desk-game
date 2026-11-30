@@ -1,0 +1,12 @@
+{
+  "name": "operator-desk",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm build",
+    "output_directory": "dist"
+  }
+}

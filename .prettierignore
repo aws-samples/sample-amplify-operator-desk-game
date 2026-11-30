@@ -1,0 +1,2 @@
+# Amplify reads amplify.jsonc strictly: a trailing comma anywhere fails `local run`.
+**/amplify.jsonc

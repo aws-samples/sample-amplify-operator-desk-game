@@ -1,0 +1,16 @@
+{
+  "name": "operator-desk",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm build",
+    "output_directory": "dist",
+    "root_directory": "apps/website"
+  },
+  // A monorepo deploy uploads the whole repo, and the service reads the
+  // backend's migrations from migrations/ at the repo root, not from this folder.
+  "backend": {}
+}

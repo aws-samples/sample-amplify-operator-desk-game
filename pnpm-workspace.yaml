@@ -1,0 +1,37 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+catalogMode: prefer
+
+catalog:
+  '@aws-amplifygen3/backend-client-js': ^1.0.0
+  "@types/node": ^26.6.5
+  '@types/three': ^0.187.0
+  three: ^0.187.0
+  typescript: ^7.0.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite-plus: 1.8.0
+overrides:
+  vite@*: "catalog:"
+
+# Supply-chain hardening (Opengrep pnpm rules).
+# Only install dependencies from a registry, never git, tarball or file sources.
+blockExoticSubdeps: true
+# Refuse an update published with weaker trust (provenance) than an earlier version.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Flagged by pnpm 12.23, but checked by hand on 2026-11-29: every tsrs release
+  # since 2026-10-10 (this one included) was published by the same GitHub
+  # Actions trusted publisher with provenance, from oxc-project/tsrs, and the
+  # lockfile's integrity hash matches the registry. Exact version only, so the
+  # next tsrs version Vite+ pulls in gets checked again.
+  - tsrs@7.1.0-beta.tsrs4
+# Wait 1 day (in minutes) before installing a newly published version. 7 days
+# (10080) would reject the current Vite+ toolchain and the AWS SDK packages the
+# Amplify client uses, which were published within the week.
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  # Amplify Gen 3 client packages are in preview and released often.
+  - '@aws-amplifygen3/*'
