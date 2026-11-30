@@ -30,82 +30,177 @@ The leaderboard ranks runs by fewest turns, then fastest time. Only players sign
 in with GitHub can save a score. A signed-out winner gets the winner screen and
 nothing is saved.
 
-## Develop
+## Get started
 
-Requirements: Node.js 22.18 or later and the [Vite+](https://viteplus.dev) CLI
-(`vp`). The repo uses pnpm, which `vp` runs for you.
+These steps deploy your own copy of the game to AWS Amplify Gen 3, with its
+database, leaderboard and GitHub sign-in.
+
+### 1. Prerequisites
+
+- An AWS account, and permission to create Amplify apps in it.
+- The [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html),
+  latest version. Amplify Gen 3 commands are `aws amplifygen3 ...`. If one answers
+  `invalid choice`, update the AWS CLI.
+- Node.js 22.18 or later, and the [Vite+](https://viteplus.dev) CLI (`vp`). The
+  repo uses pnpm, which `vp` runs for you.
+- A GitHub account, for the sign-in.
+
+### 2. Get the code
 
 ```bash
-vp install      # install dependencies
-vp run dev      # dev server at http://localhost:5173
-vp run ready    # format check, lint, type check, tests and build
+git clone https://github.com/aws-samples/sample-amplify-operator-desk-game.git
+cd sample-amplify-operator-desk-game
+vp install
+vp run ready    # optional: format check, lint, type check, tests and build
 ```
 
-Run one app's tests with `vp test run` in `apps/website`.
+### 3. Sign in to AWS and pick a Region
 
-### Offline or against the preview backend
+```bash
+aws login                      # or your usual way of getting AWS credentials
+export AWS_REGION=us-east-1    # any Region where Amplify Gen 3 is available
+aws amplifygen3 app list       # checks your credentials
+```
+
+`app list` prints `No apps found in this account and region.` in a new account.
+An app lives in the Region it was created in, so keep using the same Region.
+
+### 4. Choose the app name (optional)
+
+The app is named `operator-desk` in `apps/website/amplify.jsonc` (`"name"`). The
+name becomes part of the site's URL and can't be changed later. To use another
+one, edit that file and use your name wherever the commands below say
+`operator-desk`.
+
+### 5. Deploy to preview
+
+Run every command from the repo root:
+
+```bash
+aws amplifygen3 deploy --app operator-desk --filter apps/website
+```
+
+The first deploy creates the app, its backend and a Postgres database for the
+`preview` environment, applies the migrations in `migrations/`, builds the site
+on Amplify and prints its URL on the `Visit:` line. Open it: the game works, and
+the leaderboard shows, but sign-in isn't set up yet.
+
+`--filter apps/website` is required on every deploy. It uploads the whole repo
+(the pnpm lockfile and workspace catalog live at the root), builds in
+`apps/website`, and reads `apps/website/amplify.jsonc`. Without it, the CLI reads
+the root `amplify.jsonc`, which declares no backend, so no migrations would be
+applied.
+
+### 6. Set up GitHub sign-in
+
+1. Get the backend's URL (`BackendUrl`):
+
+   ```bash
+   aws amplifygen3 backend info --app operator-desk -e preview --output json
+   ```
+
+   GitHub's callback URL is that address plus `/auth/callback/github`, for
+   example `https://<branch>--operator-desk.backend.amplify.app/auth/callback/github`.
+   The console's GitHub dialog (next step) shows it too.
+
+2. On GitHub, go to **Settings > Developer settings > OAuth Apps > New OAuth App**:
+   - **Homepage URL:** the `Visit:` URL from step 5.
+   - **Authorization callback URL** (or **Redirect URI**): the callback URL above.
+     Leave wildcard matching and device flow off.
+
+   Register it, copy the **Client ID**, and click **Generate a new client
+   secret**. GitHub shows the secret only once.
+
+3. In the Amplify console (the `Monitor:` link `deploy` prints opens it), open the
+   app, then the **preview** environment's sign-in settings. Turn on
+   **GitHub** and paste the Client ID and secret. The console stores the secret
+   as the environment secret `GITHUB_CLIENT_SECRET`.
+4. Deploy preview again. Sign-in settings take effect on the next deploy:
+
+   ```bash
+   aws amplifygen3 deploy --app operator-desk --filter apps/website
+   ```
+
+### 7. Play
+
+Open the preview URL, click **Sign in with GitHub**, authorize the app, and win a
+run. The score saves under your GitHub name and appears on the leaderboard.
+
+If GitHub answers `redirect_uri is not associated with this application`, the
+callback URL in the OAuth app doesn't exactly match the one from step 6.
+
+## Develop locally
+
+```bash
+vp run dev      # dev server at http://localhost:5173
+vp test run     # in apps/website: the simulation and high-score tests
+```
 
 With no settings, the dev server runs offline: high scores save in your browser
-and there is no sign-in. To use the shared leaderboard and GitHub sign-in, point
-the dev server at the **preview** backend:
+and there is no sign-in. To use the preview leaderboard and GitHub sign-in:
 
 1. `cp apps/website/.env.sample apps/website/.env.local` (git ignores it).
-2. Fill in `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` from
-   `amplifygen3 backend info --app operator-desk -e preview --output json`.
-3. Restart `vp run dev` and open **http://operator-desk.localhost:5173**, not
+2. Fill in `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` with
+   `BackendUrl` and `PublishableKey` from
+   `aws amplifygen3 backend info --app operator-desk -e preview --output json`.
+3. In the Amplify console, add `http://operator-desk.localhost:5173` as a trusted
+   origin in the **preview** environment's sign-in settings (**App integration >
+   Add origin**), then deploy preview again.
+4. Restart `vp run dev` and open **http://operator-desk.localhost:5173**, not
    `localhost:5173`.
 
-Step 3 matters for sign-in. The app's managed firewall (AWS WAF rule
-`EC2MetaDataSSRF_BODY`) blocks any sign-in whose return address is `localhost` or
-`127.0.0.1`, and the preview backend only trusts
-`http://operator-desk.localhost:5173` as a local origin. Scores you save this way
-land on the preview leaderboard.
+Steps 3 and 4 matter for sign-in. A deployed backend only trusts its own Amplify
+URLs, so it needs the local origin listed. And the app's managed firewall (AWS WAF
+rule `EC2MetaDataSSRF_BODY`) blocks any sign-in whose return address is
+`localhost` or `127.0.0.1`. Browsers send `*.localhost` names to your own
+machine. Scores you save this way land on the preview leaderboard, so never
+point local development at production.
 
-You can also run the Amplify local backend in Docker (`amplifygen3 local run`)
-instead of pointing at a deployed one.
+You can also run the Amplify local backend in Docker
+(`aws amplifygen3 local run`) instead of pointing at a deployed one.
 
-## Deploy
-
-The app is called `operator-desk` (set in `apps/website/amplify.jsonc`). Use AWS
-credentials for your account, set `AWS_REGION` to the Region you deploy to, and
-run every command from the repo root. The first deploy creates the app.
+## Deploy to production and manage the app
 
 ```bash
-# Preview (the default environment)
-amplifygen3 deploy --app operator-desk --filter apps/website
-
 # Production
-amplifygen3 deploy --app operator-desk --filter apps/website -e production
+aws amplifygen3 deploy --app operator-desk --filter apps/website -e production
 
 # Back to the previous production deployment (does not undo migrations)
-amplifygen3 rollback --app operator-desk --env production
+aws amplifygen3 rollback --app operator-desk --env production
 ```
 
-`--filter apps/website` is required. It uploads the whole repo (the pnpm
-lockfile and workspace catalog live at the root), builds in `apps/website`, and
-reads `apps/website/amplify.jsonc`. Without it, the CLI reads the root
-`amplify.jsonc`, which declares no backend, so no migrations would be applied.
-
-Each deploy builds on Amplify, applies pending migrations, and bakes the
-backend's URL and publishable key into the browser bundle.
-
-Other useful commands:
-
-```bash
-amplifygen3 app get --app operator-desk                       # environments, URLs, backend status
-amplifygen3 env get --app operator-desk --env preview         # settings, including sign-in
-amplifygen3 migration list --app operator-desk --env preview  # applied migrations
-amplifygen3 logs get --app operator-desk -e preview --since 30m
-```
-
-### Before the first production deploy
+Before the first production deploy:
 
 - Production gets its own, empty database. Its first deploy applies both
   migrations.
-- Sign-in settings and secrets are per environment. Turn on GitHub for the
-  production environment in the Amplify console, and add production's backend
-  callback URL (`<backend URL>/auth/callback/github`) to the GitHub OAuth app.
+- Sign-in settings and secrets are per environment. After the first production
+  deploy, turn on GitHub for the **production** environment in the console (the
+  same Client ID and secret work), add production's callback URL to the GitHub
+  OAuth app's callback/redirect URIs, and deploy production again.
 - Don't add the `operator-desk.localhost` trusted origin to production.
+
+Useful commands:
+
+```bash
+aws amplifygen3 app get --app operator-desk                       # environments, URLs, backend status
+aws amplifygen3 env get --app operator-desk --env preview         # settings, including sign-in
+aws amplifygen3 migration list --app operator-desk --env preview  # applied migrations
+aws amplifygen3 logs get --app operator-desk -e preview --since 30m
+```
+
+### Clean up
+
+Each environment's database keeps running until you delete it. To remove
+everything this sample created:
+
+```bash
+aws amplifygen3 app delete --app operator-desk --yes
+```
+
+This deletes the app, its environments and their databases with no backup. Its
+CloudWatch log groups (`/aws/amplifygen3/operator-desk/...`) stay; delete them
+with `aws logs delete-log-group` if you don't need them. Also delete the GitHub
+OAuth app.
 
 ## Backend
 
@@ -144,7 +239,7 @@ packages/utils/        Starter library from the template, not used by the game
 
 - `amplify.jsonc` must have no trailing commas, or Amplify rejects it. The
   `.prettierignore` files keep the formatter away from it.
-- The root `amplify.jsonc` is not used by deploys (see Deploy).
+- The root `amplify.jsonc` is not used by deploys (see step 5).
 
 ## Security
 
