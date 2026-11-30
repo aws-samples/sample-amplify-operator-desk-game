@@ -51,10 +51,52 @@ database, leaderboard and GitHub sign-in.
 git clone https://github.com/aws-samples/sample-amplify-operator-desk-game.git
 cd sample-amplify-operator-desk-game
 vp install
-vp run ready    # optional: format check, lint, type check, tests and build
 ```
 
-### 3. Sign in to AWS and pick a Region
+### 3. Test locally
+
+Before deploying, check the code and play the game on your machine. None of this
+needs AWS.
+
+1. Run the checks:
+
+   ```bash
+   vp run ready
+   ```
+
+   This runs the format check, lint and type check, then every test, then the
+   production build. The tests in `apps/website/tests` play the whole level with
+   a scripted operator (it must win in 6 turns) and check each dial's rule, the
+   bats, the boss and the high-score table. To run only the tests, use
+   `vp test run` in `apps/website`.
+
+2. Play it:
+
+   ```bash
+   vp run dev
+   ```
+
+   Open http://localhost:5173. With no backend configured, the game runs
+   offline: everything works, high scores save in your browser, and there's no
+   **Sign in with GitHub** button. Your edits reload in the browser as you save.
+
+3. Try the production build, the same build Amplify runs:
+
+   ```bash
+   cd apps/website
+   vp run build
+   vp run preview     # serves dist/ at http://localhost:4173
+   ```
+
+   Both servers listen on your machine only.
+
+The database part (migrations, leaderboard rules, GitHub sign-in) needs a
+backend, so the first test of it is the preview environment in step 6.
+Preview is a separate environment from production, with its own database, so
+it's the place to try backend changes. After that, you can also point your local
+dev server at the preview backend: see [Develop locally](#develop-locally).
+
+### 4. Sign in to AWS and pick a Region
 
 ```bash
 aws login                      # or your usual way of getting AWS credentials
@@ -65,14 +107,14 @@ aws amplifygen3 app list       # checks your credentials
 `app list` prints `No apps found in this account and region.` in a new account.
 An app lives in the Region it was created in, so keep using the same Region.
 
-### 4. Choose the app name (optional)
+### 5. Choose the app name (optional)
 
 The app is named `operator-desk` in `apps/website/amplify.jsonc` (`"name"`). The
 name becomes part of the site's URL and can't be changed later. To use another
 one, edit that file and use your name wherever the commands below say
 `operator-desk`.
 
-### 5. Deploy to preview
+### 6. Deploy to preview
 
 Run every command from the repo root:
 
@@ -91,7 +133,7 @@ the leaderboard shows, but sign-in isn't set up yet.
 the root `amplify.jsonc`, which declares no backend, so no migrations would be
 applied.
 
-### 6. Set up GitHub sign-in
+### 7. Set up GitHub sign-in
 
 1. Get the backend's URL (`BackendUrl`):
 
@@ -104,7 +146,7 @@ applied.
    The console's GitHub dialog (next step) shows it too.
 
 2. On GitHub, go to **Settings > Developer settings > OAuth Apps > New OAuth App**:
-   - **Homepage URL:** the `Visit:` URL from step 5.
+   - **Homepage URL:** the `Visit:` URL from step 6.
    - **Authorization callback URL** (or **Redirect URI**): the callback URL above.
      Leave wildcard matching and device flow off.
 
@@ -121,13 +163,13 @@ applied.
    aws amplifygen3 deploy --app operator-desk --filter apps/website
    ```
 
-### 7. Play
+### 8. Play
 
 Open the preview URL, click **Sign in with GitHub**, authorize the app, and win a
 run. The score saves under your GitHub name and appears on the leaderboard.
 
 If GitHub answers `redirect_uri is not associated with this application`, the
-callback URL in the OAuth app doesn't exactly match the one from step 6.
+callback URL in the OAuth app doesn't exactly match the one from step 7.
 
 ## Develop locally
 
@@ -155,9 +197,6 @@ rule `EC2MetaDataSSRF_BODY`) blocks any sign-in whose return address is
 `localhost` or `127.0.0.1`. Browsers send `*.localhost` names to your own
 machine. Scores you save this way land on the preview leaderboard, so never
 point local development at production.
-
-You can also run the Amplify local backend in Docker
-(`aws amplifygen3 local run`) instead of pointing at a deployed one.
 
 ## Deploy to production and manage the app
 
@@ -239,7 +278,7 @@ packages/utils/        Starter library from the template, not used by the game
 
 - `amplify.jsonc` must have no trailing commas, or Amplify rejects it. The
   `.prettierignore` files keep the formatter away from it.
-- The root `amplify.jsonc` is not used by deploys (see step 5).
+- The root `amplify.jsonc` is not used by deploys (see step 6).
 
 ## Security
 

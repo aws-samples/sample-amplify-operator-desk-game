@@ -1,2 +1,7 @@
 # Amplify reads amplify.jsonc strictly: a trailing comma anywhere fails `local run`.
 **/amplify.jsonc
+
+# Standard aws-samples files: keep them exactly as published.
+LICENSE
+CONTRIBUTING.md
+CODE_OF_CONDUCT.md

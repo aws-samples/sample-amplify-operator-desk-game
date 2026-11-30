@@ -6,9 +6,9 @@ packages:
 catalogMode: prefer
 
 catalog:
-  '@aws-amplifygen3/backend-client-js': ^1.0.0
+  "@aws-amplifygen3/backend-client-js": ^1.0.0
   "@types/node": ^26.6.5
-  '@types/three': ^0.187.0
+  "@types/three": ^0.187.0
   three: ^0.187.0
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
@@ -34,4 +34,4 @@ trustPolicyExclude:
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   # Amplify Gen 3 client packages are in preview and released often.
-  - '@aws-amplifygen3/*'
+  - "@aws-amplifygen3/*"
